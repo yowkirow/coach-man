@@ -1,159 +1,90 @@
-import type { PublicAcademyDto, PublicPackageDto, PublicProgramDto } from "@shared/api-types";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 import { Button, buttonClass } from "../../components/ui/button";
+import { InlineError } from "../../components/ui/feedback";
 import type { Format } from "../../lib/format";
 import { AcademyLogo, PreviewBanner } from "./public-ui";
 import type { PublicPage } from "./queries";
-import {
-  agesLabel,
-  MONTH_END_NOTE,
-  scheduleLines,
-  sessionLength,
-  sessionsLabel,
-  tiersOf,
-} from "./text";
-import { UNIFORM_WORDS } from "./tier-card";
+import { type RateSheetData, rateSheetData } from "./rates-data";
 
-function TierSection({
-  tier,
-  program,
-  fmt,
-}: {
-  tier: PublicPackageDto;
-  program: PublicProgramDto | null;
-  fmt: Format;
-}) {
+type Tier = RateSheetData["groups"][number]["tiers"][number];
+
+function TierSection({ tier }: { tier: Tier }) {
   const id = `sheet-tier-${tier.id}`;
-  const schedule = program ? scheduleLines(program, fmt) : [];
-  const length = program?.schedule[0]?.durationMinutes;
-  const notes = [
-    tier.audience ? `For: ${tier.audience}` : null,
-    tier.commitmentNote,
-    tier.includesUniform && !tier.inclusions.some((i) => UNIFORM_WORDS.test(i))
-      ? "Includes the official training uniform."
-      : null,
-    tier.asksSelfRating ? "Open to every level: enrolling asks for your self-rating." : null,
-    tier.coach ? `With ${tier.coach.name}.` : null,
-  ].filter((n): n is string => Boolean(n));
+  const columnTitle = "mb-2 text-[0.8125rem] font-semibold";
   return (
     <section
       aria-labelledby={id}
-      className="rates-tier break-inside-avoid border-t border-line py-6 first:border-t-0"
+      className="rates-tier mt-4 break-inside-avoid border border-line-strong [overflow-wrap:anywhere]"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-strong bg-panel px-4 py-3 print:bg-transparent">
         <h3 id={id} className="text-[1.375rem] leading-tight font-light tracking-[-0.01em]">
           {tier.name}
-          {tier.highlight ? (
-            <span className="ml-2 align-middle text-[0.75rem] font-medium text-ink-2">
-              · Featured
-            </span>
+          {tier.featured ? (
+            <span className="ml-2 text-[0.75rem] font-medium text-ink-2">· Featured</span>
           ) : null}
         </h3>
-        <p className="num">
-          <span className="text-[1.75rem] leading-none font-light tracking-[-0.02em]">
-            {fmt.moneyShort(tier.priceMinor)}
-          </span>{" "}
-          <span className="text-[0.875rem] text-ink-2">per head</span>
-        </p>
-      </div>
-      <dl className="mt-4 grid gap-x-8 gap-y-3 text-[0.9375rem] sm:grid-cols-[11rem_minmax(0,1fr)]">
-        <dt className="text-[0.8125rem] font-medium text-ink-2">Rates and schedule</dt>
-        <dd className="num">
-          {fmt.moneyShort(tier.priceMinor)} per head · {sessionsLabel(tier)}
-          {length ? ` · ${sessionLength(length)}` : ""}
-          {schedule.length ? <span className="block">{schedule.join(" · ")}</span> : null}
-        </dd>
-        <dt className="text-[0.8125rem] font-medium text-ink-2">Validity</dt>
-        <dd>
-          {tier.validityMode === "month_end"
-            ? MONTH_END_NOTE
-            : tier.validityDays
-              ? `Valid for ${tier.validityDays} days from the start date.`
-              : "No expiry."}
-        </dd>
-        {tier.inclusions.length ? (
-          <>
-            <dt className="text-[0.8125rem] font-medium text-ink-2">Inclusions</dt>
-            <dd>
-              <ul className="flex flex-col gap-1.5">
-                {tier.inclusions.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <Check aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={2.75} />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </>
-        ) : null}
-        {notes.length ? (
-          <>
-            <dt className="text-[0.8125rem] font-medium text-ink-2">Notes</dt>
-            <dd className="flex flex-col gap-1">
-              {notes.map((n) => (
-                <p key={n}>{n}</p>
+        <p className="num text-[0.875rem] text-ink-2">{tier.sessions}</p>
+      </header>
+      <div
+        className={`grid text-[0.9375rem] ${tier.inclusions.length ? "sm:grid-cols-2 print:grid-cols-2" : ""}`}
+      >
+        <div className="min-w-0 px-4 py-3">
+          <h4 className={columnTitle}>Rates and schedule</h4>
+          <p className="num mb-2">
+            <strong className="text-[1.75rem] leading-none font-light tracking-[-0.02em]">
+              {tier.price}
+            </strong>{" "}
+            per head
+          </p>
+          {tier.schedule.map((s) => (
+            <p key={s} className="num">
+              {s}
+            </p>
+          ))}
+          <p className="mt-2 text-ink-2">{tier.validity}</p>
+          {tier.notes.length ? (
+            <div className="mt-3 space-y-1">
+              {tier.notes.map((s) => (
+                <p key={s}>{s}</p>
               ))}
-            </dd>
-          </>
+            </div>
+          ) : null}
+        </div>
+        {tier.inclusions.length ? (
+          <div className="min-w-0 border-t border-line px-4 py-3 sm:border-t-0 sm:border-l print:border-t-0 print:border-l">
+            <h4 className={columnTitle}>Inclusions</h4>
+            <ul className="list-disc space-y-1 pl-4 marker:text-ink-2">
+              {tier.inclusions.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
-      </dl>
-    </section>
-  );
-}
-
-function ProgramBlock({
-  academy,
-  program,
-  fmt,
-}: {
-  academy: PublicAcademyDto;
-  program: PublicProgramDto;
-  fmt: Format;
-}) {
-  const tiers = tiersOf(academy.packages, program.id);
-  if (!tiers.length) return null;
-  const venue = program.schedule.find((s) => s.venue)?.venue ?? program.venue;
-  const meta = [
-    ...scheduleLines(program, fmt),
-    venue ? [venue.name, venue.address].filter(Boolean).join(", ") : null,
-    program.level,
-    agesLabel(program.ageMin, program.ageMax),
-  ].filter(Boolean);
-  const id = `sheet-program-${program.id}`;
-  return (
-    <section aria-labelledby={id} className="rates-program mt-8 first:mt-0">
-      <div className="break-after-avoid rounded-[22px] bg-panel px-5 py-4 print:rounded-none print:bg-transparent print:px-0">
-        <h2 id={id} className="text-[1.75rem] leading-tight font-light tracking-[-0.01em]">
-          {program.name}
-        </h2>
-        {meta.length ? (
-          <p className="num mt-1 text-[0.9375rem] text-ink-2">{meta.join(" · ")}</p>
-        ) : null}
-      </div>
-      <div className="px-1">
-        {tiers.map((t) => (
-          <TierSection key={t.id} tier={t} program={program} fmt={fmt} />
-        ))}
       </div>
     </section>
   );
 }
 
-/**
- * The printable rates sheet, generated from the live catalog: a formal rate document with the
- * academy's letterhead, then each program's tiers with their rates and schedule, validity,
- * inclusions, and notes. "Print or save as PDF" uses the browser's own print dialog; the print
- * styles drop the toolbar and keep each tier on one page.
- */
 export function RatesSheet({ page, slug, fmt }: { page: PublicPage; slug: string; fmt: Format }) {
   const academy = page.academy;
   const preview = page.kind === "preview";
-  const others = tiersOf(academy.packages, null);
-  const contact = [academy.contactPhone, academy.contactEmail, academy.address].filter(Boolean);
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const sheet = rateSheetData(academy, fmt);
+  const word = useMutation({
+    meta: { silent: true },
+    mutationFn: async () => {
+      const { ratesWordFile } = await import("./rates-word");
+      const url = URL.createObjectURL(await ratesWordFile(sheet));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${academy.slug}-rates.docx`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  });
   return (
-    <div className="min-h-dvh px-3 py-4 sm:px-6 sm:py-6 print:p-0">
+    <main className="min-h-dvh px-3 py-4 sm:px-6 sm:py-6 print:p-0">
       <div className="mx-auto flex max-w-[880px] flex-col gap-3 print:max-w-none">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <Link
@@ -165,96 +96,101 @@ export function RatesSheet({ page, slug, fmt }: { page: PublicPage; slug: string
             <ArrowLeft aria-hidden className="size-4.5 shrink-0" />
             <span className="min-w-0 truncate">{academy.name}</span>
           </Link>
-          <Button
-            variant="dark"
-            icon={<Printer aria-hidden className="size-4.5" />}
-            onPress={() => window.print()}
-          >
-            Print or save as PDF
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {sheet.groups.length ? (
+              <Button
+                variant="light"
+                className="max-sm:px-3"
+                icon={<Download aria-hidden className="size-4.5" />}
+                isPending={word.isPending}
+                onPress={() => word.mutate()}
+              >
+                Download Word
+              </Button>
+            ) : null}
+            <Button
+              variant="dark"
+              className="max-sm:px-3"
+              icon={<Printer aria-hidden className="size-4.5" />}
+              onPress={() => window.print()}
+            >
+              Print or save as PDF
+            </Button>
+          </div>
         </div>
-        {preview ? (
+        {word.isError ? (
           <div className="print:hidden">
-            <PreviewBanner listed={page.academy.listed} publicUrl={page.academy.publicUrl} />
+            <InlineError>Couldn't create the Word file. Try the download again.</InlineError>
           </div>
         ) : null}
-
+        {preview ? (
+          <div className="print:hidden">
+            <PreviewBanner
+              listed={page.academy.listed}
+              publicUrl={page.academy.publicUrl}
+              page="rates"
+            />
+          </div>
+        ) : null}
         <article
           aria-labelledby="sheet-title"
-          className="rates-sheet rounded-[28px] bg-card p-6 sm:p-10 print:rounded-none print:p-0"
+          className="rates-sheet rounded-[28px] bg-card p-5 sm:p-10 print:rounded-none print:p-0"
         >
-          <header className="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-6">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
             <div className="flex min-w-0 items-center gap-4">
               <AcademyLogo name={academy.name} logoKey={academy.logoKey} size={64} onLight />
               <div className="min-w-0">
                 <p className="text-[1.375rem] leading-tight font-light tracking-[-0.01em] break-words">
-                  {academy.name}
+                  {sheet.academy}
                 </p>
-                {academy.tagline ? (
-                  <p className="mt-1 text-[0.9375rem] text-ink-2">{academy.tagline}</p>
+                {sheet.tagline ? (
+                  <p className="mt-1 text-[0.9375rem] text-ink-2">{sheet.tagline}</p>
                 ) : null}
               </div>
             </div>
-            {contact.length ? (
-              <address className="text-[0.8125rem] text-ink-2 not-italic sm:text-right">
-                {contact.map((c) => (
-                  <span key={c} className="num block">
-                    {c}
+            {sheet.contact.length ? (
+              <address className="min-w-0 text-[0.8125rem] break-words text-ink-2 not-italic sm:text-right">
+                {sheet.contact.map((s) => (
+                  <span key={s} className="num block">
+                    {s}
                   </span>
                 ))}
               </address>
             ) : null}
           </header>
-
-          <div className="py-6">
+          <div className="pt-6">
             <h1
               id="sheet-title"
               className="text-[2.5rem] leading-[1.1] font-light tracking-[-0.02em]"
             >
               Rates and packages
             </h1>
-            <p className="mt-2 text-[0.9375rem] text-ink-2">
-              As of {fmt.month(academy.today.slice(0, 7))} · Prices per head in {academy.currency}
-            </p>
+            <p className="mt-2 text-[0.9375rem] text-ink-2">{sheet.dateline}</p>
           </div>
-
-          {academy.packages.length ? (
-            <>
-              {academy.programs.map((p) => (
-                <ProgramBlock key={p.id} academy={academy} program={p} fmt={fmt} />
+          {sheet.groups.map((g) => (
+            <section key={g.id} aria-labelledby={`sheet-${g.id}`} className="rates-program mt-6">
+              <div className="break-after-avoid">
+                <h2 id={`sheet-${g.id}`} className="text-[1.375rem] font-light tracking-[-0.01em]">
+                  {g.name}
+                </h2>
+                {g.meta ? <p className="text-[0.875rem] text-ink-2">{g.meta}</p> : null}
+              </div>
+              {g.tiers.map((tier) => (
+                <TierSection key={tier.id} tier={tier} />
               ))}
-              {others.length ? (
-                <section aria-labelledby="sheet-others" className="rates-program mt-8">
-                  <div className="rounded-[22px] bg-panel px-5 py-4 print:rounded-none print:bg-transparent print:px-0">
-                    <h2
-                      id="sheet-others"
-                      className="text-[1.75rem] leading-tight font-light tracking-[-0.01em]"
-                    >
-                      {academy.programs.length ? "Other packages" : "Packages"}
-                    </h2>
-                  </div>
-                  <div className="px-1">
-                    {others.map((t) => (
-                      <TierSection key={t.id} tier={t} program={null} fmt={fmt} />
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-ink-2">No rates are published yet.</p>
-          )}
-
+            </section>
+          ))}
+          {!sheet.groups.length ? (
+            <p className="mt-5 text-ink-2">No rates are published yet.</p>
+          ) : null}
           <footer className="mt-8 border-t border-line pt-4 text-[0.8125rem] text-ink-2">
             Generated from {academy.name}'s live catalog on {fmt.date(academy.today)}.
-            {origin ? (
-              <span className="block break-all">
-                {origin}/a/{academy.slug}
-              </span>
-            ) : null}
+            <span className="block break-all">
+              {window.location.origin}/a/{academy.slug}/rates
+            </span>
           </footer>
         </article>
       </div>
-    </div>
+    </main>
   );
 }

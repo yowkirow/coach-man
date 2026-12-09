@@ -132,6 +132,67 @@ const PROFILE = {
 };
 
 test.describe("the public academy page", () => {
+  test("Pickle Spot staff review starter rates before publishing and downloading Word", async ({
+    coach,
+    page,
+  }, info) => {
+    const { api } = coach;
+    await onboard(api);
+    const path = "/packages/pickle-spot-starter";
+    expect((await api.raw("POST", path)).status).toBe(409);
+    const slug = await listAcademy(api, info, { name: "The Pickle Spot Academy" });
+    const original = await api.post<PackageTemplateDto>("/packages", {
+      name: "Existing rate",
+      priceMinor: 93000,
+      credits: 1,
+    });
+    await visit(page, "/packages?tab=public");
+    await page.getByRole("button", { name: "Add draft rates" }).click();
+    await expect(page.getByRole("button", { name: "Edit First Rally" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add draft rates" })).toHaveCount(0);
+    expect((await api.raw("POST", path)).status).toBe(409);
+    const packages = await api.get<PackageTemplateDto[]>("/packages");
+    expect(packages.find((p) => p.id === original.id)).toEqual(original);
+    const drafts = packages.filter((p) => p.id !== original.id);
+    expect(drafts.map((p) => [p.name, p.priceMinor, p.credits, p.active, p.isPublic])).toEqual([
+      ["First Rally", 150000, 1, false, false],
+      ["Match Prep", 600000, 6, false, false],
+      ["Performance Track", 700000, 9, false, false],
+    ]);
+    await visit(page, `/a/${slug}/rates`);
+    await expect(page.getByText("No rates are published yet.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download Word" })).toHaveCount(0);
+
+    for (const tier of drafts)
+      await api.patch(`/packages/${tier.id}`, { active: true, isPublic: true });
+    for (const id of new Set(drafts.map((t) => t.programId)))
+      await api.patch(`/groups/${id}`, { isPublic: true });
+    await visit(page, `/a/${slug}/rates?preview=1`);
+    const sheet = page.getByRole("article", { name: "Rates and packages" });
+    await expect(sheet.getByRole("region", { name: "First Rally" })).toContainText(
+      "Tuesday or Thursday, 7–10 PM",
+    );
+    await expect(sheet.getByRole("region", { name: "Match Prep" })).toContainText(
+      "Tuesday and Thursday, 7–10 PM",
+    );
+    const performance = sheet.getByRole("region", { name: "Performance Track" });
+    await expect(performance).toContainText("Tivoli Royale Tennis Court");
+    await expect(performance).toContainText("₱7,000");
+    await expect(performance).toContainText("Training uniform included");
+    const waiting = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download Word" }).click();
+    const file = await waiting;
+    expect(file.suggestedFilename()).toBe(`${slug}-rates.docx`);
+    await file.saveAs(info.outputPath("Pickle Spot Academy - Rates.docx"));
+    await page.getByRole("link", { name: "Edit rates and packages" }).click();
+    await page.getByRole("button", { name: "Edit Performance Track" }).click();
+    await page.getByLabel("Who it's for (optional)").fill("Tournament doubles teams.");
+    await page.getByRole("button", { name: "Save package" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await visit(page, `/a/${slug}/rates`);
+    await expect(performance).toContainText("Tournament doubles teams.");
+  });
+
   test("a listed academy shows its program, tiers, coaches, and contact, and nothing unpublished @smoke", async ({
     browser,
     seeded,

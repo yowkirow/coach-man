@@ -355,7 +355,11 @@ A section with nothing published yet isn't left empty. It says what's coming, in
 
 The team page wears the same frame. An unlisted, legacy (`ws-…`), or unknown address shows "This academy page isn't available".
 
-`/a/<slug>/rates` is the rates sheet, generated from the live catalog and laid out like a formal rate document. It has the letterhead (logo, name, tagline, contact), then "Rates and packages" as of the current month. Each program and tier follows with its rates and schedule, validity, inclusions, and notes, in the academy's currency and locale. **Print or save as PDF** opens the browser's print dialog. The print styles drop the toolbar and app chrome, print on white with page margins for A4 or Letter, and keep each tier on one page.
+`/a/<slug>/rates` is the rates sheet, generated from the live catalog. Under the academy letterhead, each package shows its price, schedule, venue and validity beside its inclusions (stacked on phones). **Print or save as PDF** prints the sheet without the toolbar, with margins for A4 or Letter. **Download Word** creates an editable `.docx` from the same published terms. A downloaded copy is independent of the catalog; download again after changing rates.
+
+For **The Pickle Spot Academy**, an owner or admin can go to **Packages & rates → Academy page → Add draft rates** in a PHP workspace. This one-time starter adds First Rally (₱1,500 per session), Match Prep (₱6,000 for 4–6 sessions), and Performance Track (₱7,000 for 7–9 sessions). It does not publish, sell, book sessions, or change existing rates. Edit a package to review prices, inclusions and credits; open its program to edit the schedule and venue. To publish, enable **For sale** and **Show on the academy page** on the package, make its program public, and list the academy. The staff rates preview links back to these edits.
+
+[Download the editable Pickle Spot starter handout (.docx)](docs/the-pickle-spot-academy-rates.docx). For a copy reflecting later catalog edits, use **Download Word** on the rates page.
 
 Owners and admins preview the website while it's unlisted. **Settings → Academy profile → Preview public page** (or Packages → Academy page) opens `/a/<slug>?preview=1`, which reads `GET /api/v1/academy/public-preview` (`settings`) and says it's a preview; its links keep the preview. **Copy link** appears once the page is listed. Someone who only opened an academy's link doesn't get the service worker or a persistent-storage request.
 

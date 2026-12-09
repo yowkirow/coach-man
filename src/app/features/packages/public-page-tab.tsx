@@ -1,4 +1,5 @@
 import type { GroupDto, PackageTemplateDto } from "@shared/api-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
@@ -15,12 +16,14 @@ import {
 import { copyText } from "../../components/domain/invite-link";
 import { Button, buttonClass, IconButton } from "../../components/ui/button";
 import { Card, Pill } from "../../components/ui/display";
-import { ErrorState, RowsSkeleton } from "../../components/ui/feedback";
+import { ErrorState, InlineError, RowsSkeleton } from "../../components/ui/feedback";
 import { Switch } from "../../components/ui/field";
-import { errorMessage } from "../../lib/api";
+import { api, errorMessage } from "../../lib/api";
 import { plural, useFormat } from "../../lib/format";
 import { useAcademy, useGroups } from "../../lib/hooks";
+import { notify } from "../../lib/notify";
 import { useOnline } from "../../lib/offline";
+import { keys } from "../../lib/query";
 import {
   moveAmong,
   templateValidityText,
@@ -183,6 +186,25 @@ export function PublicPageTab({
   const groups = useGroups();
   const reorderPrograms = useReorder("groups");
   const programPublic = useProgramPublic();
+  const qc = useQueryClient();
+  const fmt = useFormat();
+  const starter = useMutation({
+    meta: { silent: true },
+    mutationFn: () => api.post<void>("/packages/pickle-spot-starter"),
+    onSuccess: () =>
+      notify({
+        tone: "success",
+        title: "Three draft packages added",
+        body: "Review their terms, then turn on For sale and Public when ready. Make each program public too.",
+      }),
+    onSettled: async () => {
+      await Promise.all(
+        [keys.academy, keys.groups, keys.venues, keys.packages].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      );
+    },
+  });
   const a = academy.data;
 
   if (groups.isPending || academy.isPending || !templates)
@@ -273,6 +295,34 @@ export function PublicPageTab({
           </Link>
         </div>
       </Card>
+
+      {a.canAddRatesStarter ? (
+        <Card className="p-5" label="Pickle Spot starter sheet">
+          <h2 className="text-[1.125rem] font-medium">Pickle Spot starter sheet</h2>
+          <p className="mt-1 max-w-[65ch] text-[0.875rem] text-ink-2">
+            Add First Rally (₱1,500), Match Prep (₱6,000), and Performance Track (₱7,000) with
+            evening training at Tivoli Royale Tennis Court. The two programs and three packages
+            start private and aren't for sale. Existing rates stay as they are.
+          </p>
+          {fmt.currency === "PHP" ? (
+            <div className="mt-3">
+              <Button
+                variant="light"
+                isPending={starter.isPending}
+                isDisabled={!online}
+                onPress={() => starter.mutate()}
+              >
+                Add draft rates
+              </Button>
+            </div>
+          ) : (
+            <p className="mt-2 text-[0.875rem]">
+              This starter is available for academies priced in PHP.
+            </p>
+          )}
+          {starter.isError ? <InlineError>{errorMessage(starter.error)}</InlineError> : null}
+        </Card>
+      ) : null}
 
       {programs.map((p, i) => {
         const tiers = templates.filter((t) => t.programId === p.id);

@@ -116,6 +116,8 @@ export interface VenueDto {
 
 /** GET/PATCH /api/v1/academy: the academy's identity and public profile. */
 export interface AcademyDto {
+  /** Staff-only, one-time setup for The Pickle Spot Academy's editable rate sheet. */
+  canAddRatesStarter?: boolean;
   workspaceId: string;
   name: string;
   /** organization.slug; legacy `ws-<id>` slugs are not public addresses. */

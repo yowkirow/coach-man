@@ -125,7 +125,7 @@ export function PreviewBanner({
 }: {
   listed: boolean;
   publicUrl: string | null;
-  page?: "academy" | "team";
+  page?: "academy" | "team" | "rates";
 }) {
   const team = page === "team";
   return (
@@ -133,14 +133,24 @@ export function PreviewBanner({
       role="note"
       className="mb-3 rounded-[22px] bg-amber-soft px-4 py-3 text-[0.875rem] text-ink lg:mb-0"
     >
-      <p className="font-medium">Preview of your {team ? "team page" : "academy page"}</p>
+      <p className="font-medium">
+        Preview of your {team ? "team page" : page === "rates" ? "rates sheet" : "academy page"}
+      </p>
       <p className="mt-0.5 text-ink/80">
         {listed && publicUrl
           ? team
             ? `Families see this page at ${publicUrl}/team. It shows only the people set to appear on it.`
-            : `Families see this page at ${publicUrl}. It shows only published programs and tiers.`
+            : `Families see this page at ${publicUrl}${page === "rates" ? "/rates" : ""}. It shows only published programs and tiers.`
           : "Only your team can see this. Turn on “Show the academy page” in Settings, Academy profile, to share it."}{" "}
-        {team ? (
+        {page === "rates" ? (
+          <Link
+            to="/packages"
+            search={{ tab: "public" }}
+            className="font-medium underline underline-offset-4"
+          >
+            Edit rates and packages
+          </Link>
+        ) : team ? (
           <Link to="/team" className="font-medium underline underline-offset-4">
             Team
           </Link>

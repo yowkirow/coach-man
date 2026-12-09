@@ -13,6 +13,7 @@ import { publicKey, readImage } from "../lib/uploads";
 import { v } from "../lib/validate";
 import { ctxOf, requireCap } from "../middleware";
 import { runBatch } from "../services/credits";
+import { canAddRatesStarter } from "../services/pickle-spot-rates";
 import { loadPublicAcademy } from "../services/public-academy";
 import type { AppBindings } from "../types";
 
@@ -72,7 +73,10 @@ async function loadAcademy(db: Db, workspaceId: string, env: Env): Promise<Acade
     ensureAcademyProfile(db, workspaceId),
   ]);
   if (!org) throw notFound("Academy");
-  return toAcademyDto(org, profile, env);
+  return {
+    ...toAcademyDto(org, profile, env),
+    canAddRatesStarter: await canAddRatesStarter(db, org),
+  };
 }
 
 const isSlugClash = (err: unknown) =>

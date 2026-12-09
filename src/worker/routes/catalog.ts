@@ -16,6 +16,7 @@ import { v } from "../lib/validate";
 import { ctxOf, requireCap } from "../middleware";
 import { assertStaff } from "../services/coaches";
 import { runBatch } from "../services/credits";
+import { addRatesStarter } from "../services/pickle-spot-rates";
 import type { AppBindings, Ctx } from "../types";
 
 /** Rates and package templates set prices: owner and admins only. */
@@ -144,6 +145,11 @@ export const catalogRoutes = new Hono<AppBindings>()
       .where(eq(packageTemplate.workspaceId, c.var.workspaceId))
       .orderBy(asc(packageTemplate.sortOrder), asc(packageTemplate.name));
     return c.json(rows.map((r) => toPackageDto(r.p, r.sold)));
+  })
+
+  .post("/packages/pickle-spot-starter", catalogOnly, async (c) => {
+    await addRatesStarter(ctxOf(c));
+    return c.body(null, 204);
   })
 
   .post("/packages", catalogOnly, v("json", packageTemplateSchema), async (c) => {

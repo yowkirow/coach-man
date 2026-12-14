@@ -19,9 +19,16 @@ import { Label, RadioGroup } from "react-aria-components";
 import { buttonClass } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/feedback";
 import { Checkbox, TextField } from "../../components/ui/field";
-import { type Format, plural } from "../../lib/format";
+import type { Format } from "../../lib/format";
 import { ConsentText } from "../consents/consents";
-import { MONTH_END_ADVICE, scheduleLines, sessionsLabel, validityLine } from "../public/text";
+import {
+  MONTH_END_ADVICE,
+  scheduleLines,
+  sessionAvailability,
+  sessionLine,
+  sessionsLabel,
+  validityLine,
+} from "../public/text";
 import { UNIFORM_WORDS } from "../public/tier-card";
 import { PolicyLink } from "../public-info/legal-links";
 import type { WizardDraft } from "./draft";
@@ -30,11 +37,6 @@ import { chosenStudent } from "./steps-student";
 import { ChoiceCard, Note } from "./wizard-ui";
 
 const groupLabel = "text-[0.8125rem] font-medium text-ink-2";
-
-const sessionLine = (s: PublicSessionDto, fmt: Format) =>
-  [fmt.timeRange(s.startsAt, s.endsAt), s.venue?.name, s.court ? `Court ${s.court}` : null]
-    .filter(Boolean)
-    .join(" · ");
 
 /** A repeat of a request already sent (or approved) for this student, tier, and period. */
 export function duplicateOf(
@@ -71,7 +73,7 @@ export function whenErrors(
   if (!check.ok) return { when: check.message };
   if (mode === "session") {
     const s = sessions?.find((x) => x.id === draft.lessonId);
-    if (!s) return { when: "Pick a session." };
+    if (!s) return { when: "That session is no longer available. Pick another one." };
     if (s.seatsLeft === 0) return { when: "That session is full. Pick another one." };
   }
   return {};
@@ -98,9 +100,14 @@ export function WhenStep({
   sessionsLoading: boolean;
   duplicateText: string | null;
 }) {
-  const error = errors.when ? (
-    <p className="text-[0.8125rem] font-medium text-[#b42318]">{errors.when}</p>
-  ) : null;
+  const unavailable =
+    mode === "session" && draft.lessonId && sessions
+      ? whenErrors(draft, mode, today, sessions).when
+      : undefined;
+  const error =
+    errors.when || unavailable ? (
+      <p className="text-[0.8125rem] font-medium text-[#b42318]">{errors.when ?? unavailable}</p>
+    ) : null;
   return (
     <div className="flex flex-col gap-5">
       {mode === "month" ? (
@@ -138,12 +145,13 @@ export function WhenStep({
           </div>
         ) : sessions?.length ? (
           <RadioGroup
-            value={draft.lessonId}
+            value={unavailable ? "" : draft.lessonId}
             onChange={(v) => update((d) => ({ ...d, lessonId: v }))}
-            isInvalid={Boolean(errors.when)}
+            isInvalid={Boolean(errors.when || unavailable)}
             className="flex flex-col gap-2"
           >
             <Label className={groupLabel}>Upcoming sessions</Label>
+            {error}
             {sessions.map((s) => (
               <ChoiceCard
                 key={s.id}
@@ -154,13 +162,12 @@ export function WhenStep({
                 aside={
                   s.seatsLeft === null ? null : (
                     <span className="num text-[0.8125rem] font-medium">
-                      {s.seatsLeft === 0 ? "Full" : `${plural(s.seatsLeft, "place")} left`}
+                      {sessionAvailability(s.seatsLeft)}
                     </span>
                   )
                 }
               />
             ))}
-            {error}
           </RadioGroup>
         ) : (
           <Note title="No sessions to pick yet">

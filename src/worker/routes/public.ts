@@ -89,7 +89,8 @@ export const publicRoutes = new Hono<AppBindings>()
         c.req.valid("query"),
       );
       if (!sessions) throw notFound("Program");
-      c.header("Cache-Control", PUBLIC_DATA_CACHE);
+      // A place may have been taken since the rates page was opened.
+      c.header("Cache-Control", "no-store");
       return c.json<PublicSessionDto[]>(sessions);
     },
   );

@@ -1,11 +1,16 @@
-import type { PublicAcademyDto, PublicPackageDto, PublicProgramDto } from "@shared/api-types";
+import type {
+  PublicAcademyDto,
+  PublicPackageDto,
+  PublicProgramDto,
+  PublicSessionDto,
+} from "@shared/api-types";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Radio } from "react-aria-components";
 import type { Format } from "../../lib/format";
 import { AcademyLogo } from "../public/public-ui";
-import { scheduleLines, sessionsLabel } from "../public/text";
+import { scheduleLines, sessionLine, sessionsLabel } from "../public/text";
 
 export interface WizardStep {
   id: string;
@@ -78,6 +83,7 @@ export function WizardFrame({
   slug,
   tier,
   program,
+  session,
   fmt,
   steps = [],
   current = "",
@@ -87,12 +93,17 @@ export function WizardFrame({
   slug: string;
   tier: PublicPackageDto | null;
   program: PublicProgramDto | null;
+  session?: PublicSessionDto;
   fmt: Format;
   steps?: WizardStep[];
   current?: string;
   children: ReactNode;
 }) {
-  const schedule = program ? scheduleLines(program, fmt) : [];
+  const schedule = session
+    ? [fmt.longDay(session.date), sessionLine(session, fmt)]
+    : program
+      ? scheduleLines(program, fmt)
+      : [];
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-3 lg:p-3 xl:grid-cols-[420px_minmax(0,1fr)]">
       <aside className="dark-zone flex flex-col gap-5 rounded-b-[32px] bg-night px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-6 text-night-ink sm:px-6 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-24px)] lg:overflow-y-auto lg:rounded-[32px] lg:p-6">

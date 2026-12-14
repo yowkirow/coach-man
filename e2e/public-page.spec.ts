@@ -140,7 +140,10 @@ test.describe("the public academy page", () => {
     await onboard(api);
     const path = "/packages/pickle-spot-starter";
     expect((await api.raw("POST", path)).status).toBe(409);
-    const slug = await listAcademy(api, info, { name: "The Pickle Spot Academy" });
+    const slug = await listAcademy(api, info, {
+      name: "The Pickle Spot Academy",
+      enrollmentOpen: true,
+    });
     const original = await api.post<PackageTemplateDto>("/packages", {
       name: "Existing rate",
       priceMinor: 93000,
@@ -179,6 +182,8 @@ test.describe("the public academy page", () => {
     await expect(performance).toContainText("Tivoli Royale Tennis Court");
     await expect(performance).toContainText("₱7,000");
     await expect(performance).toContainText("Training uniform included");
+    await expect(sheet.getByRole("button", { name: /Book a session/ })).toHaveCount(0);
+    await expect(sheet.getByRole("img", { name: /Booking QR code/ })).toBeVisible();
     const waiting = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download Word" }).click();
     const file = await waiting;
@@ -191,6 +196,11 @@ test.describe("the public academy page", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await visit(page, `/a/${slug}/rates`);
     await expect(performance).toContainText("Tournament doubles teams.");
+    await sheet.getByRole("button", { name: "Book a session for First Rally" }).click();
+    await expect(sheet.getByText(/No sessions scheduled in the next six weeks/)).toBeVisible();
+    await expect(sheet.getByRole("region", { name: "First Rally" }).getByRole("link")).toHaveCount(
+      0,
+    );
   });
 
   test("a listed academy shows its program, tiers, coaches, and contact, and nothing unpublished @smoke", async ({
@@ -430,6 +440,10 @@ test.describe("the public academy page", () => {
     );
     await expect(sheet).toContainText("Inclusions");
     await expect(sheet).toContainText("₱7,000");
+    await expect(sheet).toContainText("Online enrollment is closed for now.");
+    await expect(sheet.getByRole("button", { name: /Book a session/ })).toHaveCount(0);
+    await expect(sheet.getByRole("link", { name: /Enroll/ })).toHaveCount(0);
+    await expect(sheet.getByRole("img", { name: /Booking QR code/ })).toHaveCount(0);
 
     // The button opens the browser's print dialog.
     await page.evaluate(() => {

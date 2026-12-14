@@ -1,7 +1,10 @@
 import {
+  AlignmentType,
   BorderStyle,
   Document,
+  ExternalHyperlink,
   HeadingLevel,
+  ImageRun,
   Packer,
   Paragraph,
   Table,
@@ -81,6 +84,32 @@ export function ratesWordFile(sheet: RateSheetData): Promise<Blob> {
         }),
       );
     }
+  }
+  if (sheet.booking) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 120 },
+        children: [
+          new ImageRun({
+            type: "gif",
+            data: sheet.booking.qr,
+            transformation: { width: 104, height: 104 },
+            altText: { name: "Booking QR code", description: `Book at ${sheet.academy}` },
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new ExternalHyperlink({
+            link: sheet.booking.url,
+            children: [new TextRun({ text: "Check dates and book online", style: "Hyperlink" })],
+          }),
+        ],
+      }),
+    );
   }
   const doc = new Document({
     creator: sheet.academy,

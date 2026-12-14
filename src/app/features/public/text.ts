@@ -2,6 +2,7 @@ import type {
   PublicAcademyDto,
   PublicPackageDto,
   PublicProgramDto,
+  PublicSessionDto,
   PublicVenueDto,
   PublicWeeklySessionDto,
 } from "@shared/api-types";
@@ -16,6 +17,16 @@ export const MONTH_END_NOTE =
   "Valid until the end of the month; best to enroll early in the month.";
 /** Its second half, under "Valid until the end of the month". */
 export const MONTH_END_ADVICE = "Best to enroll early in the month.";
+
+export const sessionLine = (s: PublicSessionDto, fmt: Format) =>
+  [fmt.timeRange(s.startsAt, s.endsAt), s.venue?.name, s.court ? `Court ${s.court}` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+export function sessionAvailability(left: number | null) {
+  if (left === null) return "Available";
+  return left === 0 ? "Full" : `${plural(left, "place")} left`;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

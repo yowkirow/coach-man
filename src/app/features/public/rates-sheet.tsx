@@ -1,16 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Download, Printer } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
 import { Button, buttonClass } from "../../components/ui/button";
 import { InlineError } from "../../components/ui/feedback";
 import type { Format } from "../../lib/format";
 import { AcademyLogo, PreviewBanner } from "./public-ui";
 import type { PublicPage } from "./queries";
-import { type RateSheetData, rateSheetData } from "./rates-data";
+import { RatesBooking } from "./rates-booking";
+import { type RateTier, rateSheetData } from "./rates-data";
+import { canEnroll } from "./site";
 
-type Tier = RateSheetData["groups"][number]["tiers"][number];
-
-function TierSection({ tier }: { tier: Tier }) {
+function TierSection({ tier, children }: { tier: RateTier; children: ReactNode }) {
   const id = `sheet-tier-${tier.id}`;
   const columnTitle = "mb-2 text-[0.8125rem] font-semibold";
   return (
@@ -63,6 +64,7 @@ function TierSection({ tier }: { tier: Tier }) {
           </div>
         ) : null}
       </div>
+      {children}
     </section>
   );
 }
@@ -70,7 +72,16 @@ function TierSection({ tier }: { tier: Tier }) {
 export function RatesSheet({ page, slug, fmt }: { page: PublicPage; slug: string; fmt: Format }) {
   const academy = page.academy;
   const preview = page.kind === "preview";
-  const sheet = rateSheetData(academy, fmt);
+  const publicUrl = preview
+    ? page.academy.listed
+      ? page.academy.publicUrl
+      : null
+    : `${window.location.origin}/a/${academy.slug}`;
+  const ratesUrl = publicUrl ? `${publicUrl}/rates` : null;
+  const sheet = useMemo(
+    () => rateSheetData(academy, fmt, canEnroll(academy) ? ratesUrl : null),
+    [academy, fmt, ratesUrl],
+  );
   const word = useMutation({
     meta: { silent: true },
     mutationFn: async () => {
@@ -166,6 +177,13 @@ export function RatesSheet({ page, slug, fmt }: { page: PublicPage; slug: string
               Rates and packages
             </h1>
             <p className="mt-2 text-[0.9375rem] text-ink-2">{sheet.dateline}</p>
+            {!preview && sheet.groups.length ? (
+              <p className="mt-2 text-[0.9375rem] print:hidden">
+                {academy.enrollmentOpen
+                  ? "The academy reviews your request before you pay."
+                  : "Online enrollment is closed for now."}
+              </p>
+            ) : null}
           </div>
           {sheet.groups.map((g) => (
             <section key={g.id} aria-labelledby={`sheet-${g.id}`} className="rates-program mt-6">
@@ -176,18 +194,36 @@ export function RatesSheet({ page, slug, fmt }: { page: PublicPage; slug: string
                 {g.meta ? <p className="text-[0.875rem] text-ink-2">{g.meta}</p> : null}
               </div>
               {g.tiers.map((tier) => (
-                <TierSection key={tier.id} tier={tier} />
+                <TierSection key={tier.id} tier={tier}>
+                  {!preview && sheet.booking ? (
+                    <RatesBooking slug={academy.slug} tier={tier} fmt={fmt} />
+                  ) : null}
+                </TierSection>
               ))}
             </section>
           ))}
           {!sheet.groups.length ? (
             <p className="mt-5 text-ink-2">No rates are published yet.</p>
           ) : null}
-          <footer className="mt-8 border-t border-line pt-4 text-[0.8125rem] text-ink-2">
-            Generated from {academy.name}'s live catalog on {fmt.date(academy.today)}.
-            <span className="block break-all">
-              {window.location.origin}/a/{academy.slug}/rates
-            </span>
+          <footer className="mt-8 flex break-inside-avoid items-center justify-between gap-3 border-t border-line pt-4 text-[0.8125rem] text-ink-2">
+            <div className="min-w-0">
+              {sheet.booking ? (
+                <p className="mb-1 text-[1rem] font-medium text-ink">
+                  Scan to check dates and book
+                </p>
+              ) : null}
+              {ratesUrl ? <span className="block break-all">{ratesUrl}</span> : null}
+              Generated from {academy.name}'s live catalog on {fmt.date(academy.today)}.
+            </div>
+            {sheet.booking ? (
+              <img
+                src={sheet.booking.qr}
+                width={112}
+                height={112}
+                alt={`Booking QR code for ${academy.name}`}
+                className="shrink-0"
+              />
+            ) : null}
           </footer>
         </article>
       </div>

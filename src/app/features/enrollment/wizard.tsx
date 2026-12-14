@@ -217,12 +217,14 @@ export function EnrollWizard({
   academy,
   slug,
   tierId,
+  sessionId,
   fmt,
   googleError,
 }: {
   academy: PublicAcademyDto;
   slug: string;
   tierId: string;
+  sessionId?: string;
   fmt: Format;
   googleError?: string;
 }) {
@@ -233,12 +235,17 @@ export function EnrollWizard({
     ? (academy.programs.find((p) => p.id === tier.programId) ?? null)
     : null;
   const mode = tier ? enrollmentMode(tier) : "date";
+  const requestedSession = mode === "session" ? sessionId : undefined;
   const account = useWizardAccount();
   const signedIn = Boolean(account.data);
   const context = useEnrollmentContext(slug, signedIn && Boolean(tier));
   // Public: read even before sign-in, so the step list is right from the start.
   const consents = usePublicConsents(slug, Boolean(tier));
-  const sessions = usePublicSessions(slug, program?.id ?? null, signedIn && mode === "session");
+  const sessions = usePublicSessions(
+    slug,
+    program?.id ?? null,
+    mode === "session" && (signedIn || Boolean(requestedSession && academy.enrollmentOpen)),
+  );
   const [draft, setDraft] = useState<WizardDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -249,22 +256,42 @@ export function EnrollWizard({
   const [wantsSignIn, setWantsSignIn] = useState(false);
   const me = account.data;
   const userId = me?.user.id;
-  const returnTo = `/a/${encodeURIComponent(slug)}/enroll?package=${encodeURIComponent(tierId)}`;
+  const returnTo = `/a/${encodeURIComponent(slug)}/enroll?package=${encodeURIComponent(tierId)}${
+    requestedSession ? `&session=${encodeURIComponent(requestedSession)}` : ""
+  }`;
 
   // The person's own draft for this tier, else a fresh one.
   useEffect(() => {
     if (!userId || !tier) return;
     setDraft((prev) => {
       if (prev && prev.userId === userId) return prev;
-      const stored = loadDraft(slug, tier.id, userId);
-      if (stored) return stored;
-      const fresh = emptyDraft(userId);
-      return { ...fresh, signerName: me?.user.name ?? "" };
+      const saved = loadDraft(slug, tier.id, userId) ?? {
+        ...emptyDraft(userId),
+        signerName: me?.user.name ?? "",
+      };
+      if (!requestedSession) return saved;
+      return {
+        ...saved,
+        lessonId: requestedSession,
+        // A saved request past the session step must confirm the new choice before sending.
+        step: saved.step === "consents" || saved.step === "review" ? "when" : saved.step,
+      };
     });
-  }, [userId, tier, slug, me?.user.name]);
+  }, [userId, tier, slug, me?.user.name, requestedSession]);
   useEffect(() => {
-    if (draft && tier && !done) saveDraft(slug, tier.id, draft);
-  }, [draft, tier, slug, done]);
+    if (!draft || !tier || done) return;
+    saveDraft(slug, tier.id, draft);
+    // Consume the link once: a reload must keep a later choice made in the wizard.
+    if (requestedSession && draft.lessonId === requestedSession) {
+      void navigate({
+        to: "/a/$slug/enroll",
+        params: { slug },
+        search: { package: tier.id },
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }, [draft, tier, slug, done, requestedSession, navigate]);
 
   const update = useCallback((fn: (d: WizardDraft) => WizardDraft) => {
     setDraft((d) => (d ? fn(d) : d));
@@ -308,7 +335,7 @@ export function EnrollWizard({
   }, [current, done]);
 
   const dup = draft && tier ? duplicateOf(draft, ctx, tier, mode) : null;
-  const pickedSession = sessions.data?.find((s) => s.id === draft?.lessonId);
+  const pickedSession = sessions.data?.find((s) => s.id === (draft?.lessonId ?? requestedSession));
   const periodWords =
     mode === "month" && draft?.startMonth
       ? ` for ${fmt.month(draft.startMonth)}`
@@ -459,6 +486,7 @@ export function EnrollWizard({
       slug={slug}
       tier={tier}
       program={program}
+      session={pickedSession?.seatsLeft === 0 ? undefined : pickedSession}
       fmt={fmt}
       steps={frameSteps}
       current={at2}
@@ -569,6 +597,9 @@ export function EnrollWizard({
         : `${draft.who.firstName} ${draft.who.lastName}`.trim();
   const props = { draft, update, errors };
   const sending = send.isPending;
+  const pickingSession = current === "when" && mode === "session";
+  const loadingFailed = pickingSession && (sessions.isError || sessions.isPaused);
+  const noDates = pickingSession && !sessions.data?.some((s) => s.seatsLeft !== 0);
 
   return frame(
     <form
@@ -600,6 +631,12 @@ export function EnrollWizard({
           minor={minor}
           whose={whose}
           placeholderEmail={ctx.account.emailIsPlaceholder}
+        />
+      ) : loadingFailed ? (
+        <ErrorState
+          title="Couldn't load training dates"
+          message="Check your connection and try again."
+          onRetry={() => void sessions.refetch()}
         />
       ) : current === "when" ? (
         <WhenStep
@@ -671,7 +708,7 @@ export function EnrollWizard({
               Send request
             </Button>
           ) : (
-            <Button type="submit" variant="dark" size="lg">
+            <Button type="submit" variant="dark" size="lg" isDisabled={loadingFailed || noDates}>
               Continue
               <ArrowRight aria-hidden className="size-5" />
             </Button>

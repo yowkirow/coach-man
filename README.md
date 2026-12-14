@@ -355,9 +355,11 @@ A section with nothing published yet isn't left empty. It says what's coming, in
 
 The team page wears the same frame. An unlisted, legacy (`ws-…`), or unknown address shows "This academy page isn't available".
 
-`/a/<slug>/rates` is the rates sheet, generated from the live catalog. Under the academy letterhead, each package shows its price, schedule, venue and validity beside its inclusions (stacked on phones). **Print or save as PDF** prints the sheet without the toolbar, with margins for A4 or Letter. **Download Word** creates an editable `.docx` from the same published terms. A downloaded copy is independent of the catalog; download again after changing rates.
+`/a/<slug>/rates` is the rates sheet, generated from the live catalog. Under the academy letterhead, each package shows its price, schedule, venue and validity beside its inclusions (stacked on phones). With enrollment open, **Book a session** lets families check the next six weeks of training dates and places left before signing in. Full sessions can't be selected. The chosen session carries through sign-in to the enrollment wizard, where the family can change it. For multi-session packages, **View dates** shows the program's schedule and **Enroll** starts the usual month or start-date request. A request doesn't reserve a place or charge the family: the academy approves it first.
 
-For **The Pickle Spot Academy**, an owner or admin can go to **Packages & rates → Academy page → Add draft rates** in a PHP workspace. This one-time starter adds First Rally (₱1,500 per session), Match Prep (₱6,000 for 4–6 sessions), and Performance Track (₱7,000 for 7–9 sessions). It does not publish, sell, book sessions, or change existing rates. Edit a package to review prices, inclusions and credits; open its program to edit the schedule and venue. To publish, enable **For sale** and **Show on the academy page** on the package, make its program public, and list the academy. The staff rates preview links back to these edits.
+**Print or save as PDF** prints the sheet without booking controls or changing availability counts, with margins for A4 or Letter. **Download Word** creates an editable `.docx` from the same published terms. While the academy is listed and accepting enrollment, both handouts include a QR code for the public rates page, and Word includes a clickable link. Staff previews never take bookings. Download a new copy after changing rates or the academy's address.
+
+For **The Pickle Spot Academy**, an owner or admin can go to **Packages & rates → Academy page → Add draft rates** in a PHP workspace. This one-time starter adds First Rally (₱1,500 per session), Match Prep (₱6,000 for 4–6 sessions), and Performance Track (₱7,000 for 7–9 sessions). It does not publish, sell, book sessions, or change existing rates. Edit a package to review prices, inclusions and credits; open its program to edit the schedule and venue. To publish, enable **For sale** and **Show on the academy page** on the package, make its program public, and list the academy. The staff rates preview links back to these edits. For First Rally bookings, add actual sessions for **Single-session training** in **Schedule** and enable **Take enrollment requests** in **Settings → Academy profile**. A schedule note alone doesn't create bookable dates.
 
 [Download the editable Pickle Spot starter handout (.docx)](docs/the-pickle-spot-academy-rates.docx). For a copy reflecting later catalog edits, use **Download Word** on the rates page.
 
@@ -419,7 +421,7 @@ The server checks everything again: the academy must be listed, the tier public 
 
 | Endpoint | Does |
 | --- | --- |
-| `GET /api/public/academies/:slug/programs/:programId/sessions?from&to` | A public program's upcoming sessions: date, time, venue, court, and places left, never who's coming (60 a minute per IP address, on top of the public limit) |
+| `GET /api/public/academies/:slug/programs/:programId/sessions?from&to` | A public program's upcoming sessions: date, time, venue, court, and places left, never who's coming. `Cache-Control: no-store` for fresh availability (60 a minute per IP address, on top of the public limit) |
 | `GET /api/v1/enrollments?status=` | Requests in a status (`requested` by default, or `all`), newest first, with counts per status (`enrollment`) |
 | `GET /api/v1/enrollments/count` | Requests waiting (the badge) |
 | `GET /api/v1/enrollments/renewals` | Not yet renewed, with the portal link for the reminder |

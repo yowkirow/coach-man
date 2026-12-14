@@ -50,6 +50,7 @@
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.57.0",
     "papaparse": "^5.7.0",
+    "qr": "^0.7.2",
     "react": "^19.3.0",
     "react-aria-components": "^1.22.1",
     "react-dom": "^19.3.0",

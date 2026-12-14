@@ -389,6 +389,58 @@ test.describe("enrolling from the academy page", () => {
     expect(all.items).toEqual([]);
   });
 
+  test("a family picks a trial on the rates sheet before signing in", async ({
+    seeded,
+    browser,
+  }, info) => {
+    const { api } = seeded;
+    const setup = await openEnrollment(seeded, info);
+    const [full, picked] = await publicSessions(seeded.request, setup.slug, setup.program.id);
+    if (!full || !picked) throw new Error("Expected two upcoming sessions");
+    const player = await api.post<{ id: string }>("/clients", { firstName: "Jordan" });
+    await api.post(`/lessons/${full.id}/participants`, { clientId: player.id });
+    await api.patch(`/lessons/${full.id}`, { capacity: 1 });
+
+    const visitor = await browser.newContext({ serviceWorkers: "block" });
+    const w = await visitor.newPage();
+    await visit(w, `/a/${setup.slug}/rates`);
+    await expect(w.getByRole("link", { name: "Enroll in Monthly", exact: true })).toHaveAttribute(
+      "href",
+      `/a/${setup.slug}/enroll?package=${setup.monthly.id}`,
+    );
+    await w.getByRole("button", { name: "Book a session for Trial" }).click();
+    const dates = w.getByRole("list", { name: "Trial training dates" }).getByRole("listitem");
+    await expect(dates.first()).toContainText("Full");
+    await expect(dates.first().getByRole("link")).toHaveCount(0);
+    await expect(dates.nth(1)).toContainText(`${picked.seatsLeft} places left`);
+    await expect(dates.nth(1)).toContainText("Riverside Park Courts");
+    await w.emulateMedia({ media: "print" });
+    await expect(dates.nth(1)).toBeHidden();
+    await expect(w.getByRole("img", { name: /Booking QR code/ })).toBeVisible();
+    await w.emulateMedia({ media: "screen" });
+    await dates.nth(1).getByRole("link").click();
+    await expect(w.getByRole("heading", { name: "Sign in to enroll" })).toBeVisible();
+    expect(new URL(w.url()).searchParams.get("session")).toBe(picked.id);
+    await signIn(visitor.request, { email: testEmail("rates-trial", info), persona: "none" });
+    await w.reload();
+    await chooseNewChild(w, { firstName: "Mia", lastName: "Santos", birthDate: bornYearsAgo(12) });
+    await continueTo(w, "About Mia's game");
+    await pickLevel(w, "2.0");
+    await continueTo(w, "Contact and safety");
+    await fillContact(w);
+    await continueTo(w, "Which session?");
+    await expect(w.getByRole("radio").nth(1)).toBeChecked();
+    await continueTo(w, "Check and send");
+    await w.getByRole("button", { name: "Send request" }).click();
+    await expect(w.getByRole("heading", { name: "Request sent" })).toBeVisible();
+    const item = (await api.get<EnrollmentListDto>("/enrollments")).items[0];
+    const detail = await api.get<EnrollmentDetailDto>(`/enrollments/${item?.id}`);
+    expect(detail.status).toBe("requested");
+    expect(detail.period.session?.lessonId).toBe(picked.id);
+    expect(detail.payment).toBeNull();
+    await visitor.close();
+  });
+
   test("a trial books the session the family picked", async ({ seeded, personas }, info) => {
     const setup = await openEnrollment(seeded, info);
     const sessions = await publicSessions(seeded.request, setup.slug, setup.program.id);
@@ -412,6 +464,21 @@ test.describe("enrolling from the academy page", () => {
     await expect(w.getByText("Pick a session.")).toBeVisible();
     await toggle(w.getByRole("radio").nth(1));
     await continueTo(w, "Check and send");
+
+    // A stale booking link must not silently submit either its date or the one in a saved draft.
+    const stale = sessions[0];
+    if (!stale) throw new Error("No first session");
+    await seeded.api.post(`/lessons/${stale.id}/cancel`, {});
+    await visit(w, `/a/${setup.slug}/enroll?package=${setup.trial.id}&session=${stale.id}`);
+    await expect(w.getByRole("heading", { name: "Which session?" })).toBeVisible();
+    await expect(
+      w.getByText("That session is no longer available. Pick another one."),
+    ).toBeVisible();
+    await expect(w.getByRole("radio", { checked: true })).toHaveCount(0);
+    await toggle(w.getByRole("radio").first());
+    await continueTo(w, "Check and send");
+    await w.reload();
+    await expect(w.getByRole("heading", { name: "Check and send" })).toBeVisible();
     await w.getByRole("button", { name: "Send request" }).click();
     await expect(w.getByRole("heading", { name: "Request sent" })).toBeVisible();
 
